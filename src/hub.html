@@ -433,13 +433,13 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .hd-weather { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-size: 20px; font-weight: 500; margin-right: 16px; color: var(--ink); }
 .hd-weather svg { width: 26px; height: 26px; margin-right: 7px; }
 .grid { grid-template-columns: 300px minmax(0, 1fr); grid-gap: 22px; gap: 22px; }
-.col { grid-gap: 14px; gap: 14px; }
+.col { grid-gap: 12px; gap: 12px; }
 .col { grid-template-columns: minmax(0, 1fr); }
 .col-right { grid-gap: 22px; gap: 22px; }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } .col-left { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 600px) { .col-left { grid-template-columns: minmax(0, 1fr); } }
 
-.w { padding: 16px; border-radius: 26px; }
+.w { padding: 14px 16px; border-radius: 26px; }
 .w-lbl { font-size: 13px; color: var(--ink-3); font-weight: 600; margin-bottom: 2px; }
 
 /* media widget */
@@ -467,8 +467,8 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .wc-r .btn-round svg { width: 18px; height: 18px; }
 .wc-target { width: 58px; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.wcl { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 46px; }
-.wcl + .wcl { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+.wcl { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 42px; }
+.wcl + .wcl { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
 .wcl-n { -webkit-flex: 1; flex: 1; min-width: 0; }
 .wcl-n b { display: block; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wcl-n span { display: block; color: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -483,17 +483,14 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .warnbox { margin: -4px 0 14px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 107, 107, 0.18); color: var(--crit); font-weight: 600; font-size: 14px; box-shadow: inset 0 0 0 1px rgba(255, 107, 107, 0.4); }
 .hd-date .alert { color: var(--crit); font-weight: 600; }
 
-.trow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 44px; }
-.trow + .trow { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
-.tline { -webkit-flex: none; flex: none; min-width: 58px; height: 28px; padding: 0 8px; margin-right: 12px; border-radius: 8px; background: #f4c400; color: #1d1a00; font-weight: 800; font-size: 14px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; }
-.tline.rail { background: #2fa84f; color: #fff; }
-.tline.bus { background: #8a4fc7; color: #fff; }
-.tinfo { -webkit-flex: 1; flex: 1; min-width: 0; }
-.tinfo b { display: block; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tinfo > span { display: block; color: var(--ink-3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.tbad { color: var(--crit); font-weight: 600; }
-.tok { color: var(--ok); }
-.sw .trow .tline { min-width: 36px; height: 24px; font-size: 12.5px; }
+.trow { display: grid; grid-template-columns: 40px 52px minmax(0, 1fr) auto; grid-gap: 8px; gap: 8px; -webkit-align-items: center; align-items: center; height: 30px; font-variant-numeric: tabular-nums; }
+.trow + .trow { border-top: 1px solid rgba(255,255,255,0.07); }
+.tline { height: 22px; border-radius: 6px; font-weight: 800; font-size: 13px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.trow b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.tdep { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+.tarr { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.tbad { color: var(--crit); font-weight: 700; }
+.w-lbl svg { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: 5px; }
 
 .hide-btn { width: 100%; margin-top: 14px; height: 40px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); background: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
 
@@ -670,6 +667,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     camera: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    tram: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12M9 17l-2 4M15 17l2 4M9 13.5h.01M15 13.5h.01"/>',
     robot: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="8.8" r="1.8"/><path d="M7.5 15h9"/>',
     bulbs: '<path d="M12 3v2M5.6 5.6L7 7M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M9.5 18h5M10.5 21h3M12 8a4 4 0 0 0-2.4 7.2c.4.3.6.8.6 1.3v.5h3.6v-.5c0-.5.2-1 .6-1.3A4 4 0 0 0 12 8z"/>'
   };
@@ -1484,8 +1482,9 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     var short = first.routeShortName || first.displayName || '';
     var mode = first.mode || '';
     return {
-      line: (mode === 'TRAM' && /^\d+$/.test(short) ? 'STR ' : mode === 'BUS' && /^\d+$/.test(short) ? 'Bus ' : '') + short,
-      product: mode, headsign: first.headsign || '',
+      line: short, product: mode, headsign: first.headsign || '',
+      color: /^[0-9a-f]{6}$/i.test(first.routeColor || '') ? '#' + first.routeColor : '',
+      textColor: /^[0-9a-f]{6}$/i.test(first.routeTextColor || '') ? '#' + first.routeTextColor : '',
       dep: dep, planned: planned,
       delay: first.realTime ? Math.round((dep - planned) / 60000) : null,
       platform: (first.from && first.from.track) || '',
@@ -1514,18 +1513,23 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
   }
   function minsUntil(t) { var m = Math.round((t.dep.getTime() - Date.now()) / 60000); return m <= 0 ? 'jetzt' : 'in ' + m + ' Min'; }
   function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function trainRow(t, compact) {
-    var badge = '<span class="tline' + (/RAIL|METRO|SUBURBAN|REGIONAL|HIGHSPEED|LONG_DISTANCE|NIGHT_RAIL|SUBWAY/.test(t.product) ? ' rail' : t.product === 'BUS' ? ' bus' : '') + '">' + esc(t.line) + '</span>';
-    var when = t.cancelled ? '<b class="tbad">fällt aus</b>' : '<b>' + minsUntil(t) + '</b>';
-    var delay = t.delay ? ' <span class="tbad">+' + t.delay + '</span>' : t.delay === 0 ? ' <span class="tok">pünktlich</span>' : '';
-    var sub = hm(t.planned) + delay + ' · an ' + hm(t.arr) + (t.changes && !compact ? ' · ' + t.changes + '× umsteigen' : '') + (t.platform && !compact ? ' · Gleis ' + esc(t.platform) : '') + (t.headsign && !compact ? ' · → ' + esc(t.headsign) : '');
-    return '<div class="trow">' + badge + '<div class="tinfo">' + when + '<span>' + sub + '</span></div></div>';
+  // Fallback colours by mode when the feed has no route colour (LVB tram yellow, S-Bahn green, bus purple).
+  var MODE_COL = { TRAM: ['#f4c400', '#1d1a00'], BUS: ['#7b4fa8', '#fff'], SUBWAY: ['#0065ae', '#fff'], METRO: ['#2fa84f', '#fff'], SUBURBAN: ['#2fa84f', '#fff'], RAIL: ['#c00', '#fff'], REGIONAL: ['#c00', '#fff'], LONG_DISTANCE: ['#c00', '#fff'], HIGHSPEED_RAIL: ['#c00', '#fff'] };
+  function trainRow(t) {
+    var mc = MODE_COL[t.product] || ['#8a8f9c', '#fff'];
+    var bg = t.color || mc[0], fg = t.textColor || (t.color ? '#fff' : mc[1]);
+    var badge = '<span class="tline" style="background:' + bg + ';color:' + fg + '">' + esc(t.line) + '</span>';
+    var m = Math.round((t.dep.getTime() - Date.now()) / 60000);
+    var when = t.cancelled ? '<b class="tbad">fällt aus</b>' : '<b>' + (m <= 0 ? 'jetzt' : m + ' Min') + '</b>';
+    var delay = t.cancelled ? '' : t.delay ? ' <span class="tbad">+' + t.delay + '</span>' : '';
+    return '<div class="trow">' + badge + when + '<span class="tdep">' + hm(t.planned) + delay + '</span>' +
+      '<span class="tarr">' + (t.changes ? t.changes + '× · ' : '') + 'an ' + hm(t.arr) + '</span></div>';
   }
   function renderTrain() {
     var el = $('#cardTrain'); if (!el) return;
     var rows = trainRows(3);
-    var h = '<div class="w-lbl" style="margin-bottom:8px">Nach ' + esc(S.train.to.name) + '</div>';
-    if (rows.length) h += rows.map(function (t) { return trainRow(t); }).join('');
+    var h = '<div class="w-lbl" style="margin-bottom:6px">' + ico('tram') + 'Nach ' + esc(S.train.to.name.replace(/^Leipzig,?\s*/, '')) + '</div>';
+    if (rows.length) h += rows.map(trainRow).join('');
     else if (M.train.error) h += '<div class="empty">Fahrplan ' + esc(M.train.error) + '</div>';
     else h += '<div class="empty">' + (M.train.at ? 'Keine Verbindung in nächster Zeit' : 'Lädt …') + '</div>';
     el.innerHTML = h;
@@ -1573,7 +1577,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     }
     var pid = M.players.filter(function (id) { return M.ents[id] && M.ents[id].state === 'playing'; })[0];
     if (S.widgets.train && trainReady() && trainRows(2).length) {
-      h += '<div class="glass sw"><h4>Nach ' + esc(S.train.to.name) + '</h4>' + trainRows(2).map(function (t) { return trainRow(t, true); }).join('') + '</div>';
+      h += '<div class="glass sw"><h4>Nach ' + esc(S.train.to.name) + '</h4>' + trainRows(2).map(trainRow).join('') + '</div>';
     }
     if (S.widgets.music && pid) {
       var pe = M.ents[pid];
