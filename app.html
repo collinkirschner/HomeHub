@@ -505,6 +505,15 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 
 .hide-btn { width: 100%; margin-top: 14px; height: 40px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); background: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
 
+.prow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 40px; }
+.prow + .prow { border-top: 1px solid rgba(255,255,255,0.07); }
+.pbadge { -webkit-flex: none; flex: none; width: 64px; height: 22px; padding: 0 6px; margin-right: 10px; border-radius: 6px; font-size: 11.5px; font-weight: 800; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; }
+.pinfo { -webkit-flex: 1; flex: 1; min-width: 0; }
+.pinfo b { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwhen { display: block; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwhen.pok { color: var(--ok); font-weight: 600; }
+.pwhen.pbad { color: var(--crit); font-weight: 600; }
+
 /* access widget */
 .wa { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 44px; }
 .wa + .wa { margin-top: 12px; }
@@ -608,7 +617,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 (function () {
   'use strict';
 
-  var BUILD = '2026-12-04 17:24';
+  var BUILD = '2026-12-04 17:31';
 
   /* ================= helpers ================= */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -705,7 +714,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     mode: 'demo', haUrl: '', haToken: '',
     wallpaper: 'aurora', dim: 25, fx: oldIOS ? 'balanced' : 'full',
     saverAfter: 90, nightDim: true, clockStyle: 'thin',
-    widgets: { date: true, weather: true, calendar: true, music: true, climate: true, train: true },
+    widgets: { date: true, weather: true, calendar: true, music: true, climate: true, train: true, parcels: true },
     cards: { scenes: true, media: true, climate: true, access: true, train: false, curtains: true },
     room: 'all', media: null, motion: '', blackAfter: 0, scenes: null,
     train: { from: null, to: null, walk: 5 }, hidden: []
@@ -1277,6 +1286,9 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     var lk = M.ents[M.lock];
     if (lk && lk.state !== 'locked') parts.push(name(M.lock) + ' offen');
     bdayEvents(0).forEach(function (b) { parts.push(b.name + ' hat heute Geburtstag'); });
+    var pl = parcelList(), del = pl.filter(function (p) { return p.delivered; }), way = pl.filter(function (p) { return !p.delivered; });
+    del.forEach(function (p) { parts.push('Paket geliefert' + (p.place ? ' · ' + p.place : '')); });
+    if (way.length) parts.push(way.length === 1 ? '1 Paket unterwegs' : way.length + ' Pakete unterwegs');
     var alerts = [];
     Object.keys(M.ents).forEach(function (v) { if (dom(v) === 'vacuum') vacIssues(v).forEach(function (t) { if (alerts.indexOf(t) < 0) alerts.push(t); }); });
     $('#dateLine').innerHTML = parts.map(esc).join('  ·  ') + alerts.map(function (t) { return '  ·  <span class="alert">' + esc(t) + '</span>'; }).join('');
@@ -1559,6 +1571,56 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
   }
 
   /* ---------- screensaver ---------- */
+  /* ---------- parcels (Paket Tracker integration: one sensor.paket_<nummer> per parcel) ---------- */
+  var PARCEL_COL = { dhl: ['#ffcc00', '#d40511'], dpd: ['#dc0032', '#fff'], gls: ['#061ab1', '#fff'], hermes: ['#0091cd', '#fff'], ups: ['#351c15', '#ffb500'], amazon: ['#232f3e', '#ff9900'], ebay: ['#fff', '#0064d2'], aliexpress: ['#e62e04', '#fff'] };
+  var PARCEL_TXT = { pre_transit: 'Angekündigt', in_transit: 'Unterwegs', at_delivery_depot: 'Im Zustelldepot', out_for_delivery: 'In Zustellung', awaiting_pickup: 'Abholbereit', delivered: 'Zugestellt', exception: 'Problem', unknown: 'Unbekannt' };
+  function dropPlace(e) {
+    var pick = attr(e, 'pickup_point', null); if (e.state === 'awaiting_pickup' && pick) return pick;
+    var texts = [attr(e, 'status_text', '') || ''];
+    var ev = attr(e, 'events', []) || []; if (ev.length) texts.push(ev[0].text || '', ev[ev.length - 1].text || '');
+    for (var i = 0; i < texts.length; i++) {
+      var t = texts[i], m;
+      if ((m = /[Aa]blage(?:ort|stelle)\s*\(([^)]+)\)/.exec(t))) return m[1].trim();                       // "Ablageort (Garage)"
+      if ((m = /[Aa]blage(?:ort|stelle)[^:\n]*:\s*([^.;\n]+)/.exec(t))) return m[1].trim();                     // "Ablageort: Garage"
+      if ((m = /[Ww]unschablageort\s+(?:„|")?([A-ZÄÖÜ][^.;\n"“]*?)(?:"|“)?(?:\s+(?:abgelegt|zugestellt|hinterlegt)|[.;\n]|$)/.exec(t))) return m[1].trim(); // "am Wunschablageort Garage abgelegt"
+      if ((m = /abgelegt\s*:\s*([^.;\n]+)/i.exec(t))) return m[1].trim();                                          // "abgelegt: Terrasse"
+      if (/[Ww]unschablage|gewünschten Ablage/.test(t)) return 'Wunschablageort';
+      if (/Nachbar/i.test(t)) return 'beim Nachbarn';
+      if (/Briefkasten/i.test(t)) return 'Briefkasten';
+    }
+    return e.state === 'delivered' ? '' : (pick || '');
+  }
+  function parcelList() {
+    var today = new Date().toDateString(), out = [];
+    Object.keys(M.ents).forEach(function (id) {
+      if (!/^sensor\.paket_/.test(id) || isHidden(id)) return;
+      var e = M.ents[id]; if (!attr(e, 'carrier', null) || !attr(e, 'number', null)) return;
+      var days = attr(e, 'days_until', null), st = e.state;
+      var deliveredToday = st === 'delivered' && attr(e, 'delivered_at', null) && new Date(attr(e, 'delivered_at')).toDateString() === today;
+      var soon = st !== 'delivered' && (st === 'out_for_delivery' || st === 'awaiting_pickup' || st === 'exception' || (days != null && days <= 3));
+      if (!deliveredToday && !soon) return;
+      out.push({ id: id, e: e, st: st, days: days, delivered: deliveredToday, carrier: attr(e, 'carrier', 'other'), name: attr(e, 'name', '') || attr(e, 'carrier_name', '') || 'Paket', place: dropPlace(e) });
+    });
+    var rank = function (p) { return p.delivered ? 0 : p.st === 'out_for_delivery' ? 1 : p.st === 'awaiting_pickup' ? 2 : 3 + (p.days == null ? 9 : p.days); };
+    return out.sort(function (a, b) { return rank(a) - rank(b); });
+  }
+  function parcelWhen(p) {
+    if (p.delivered) { var t = new Date(attr(p.e, 'delivered_at')); return 'Zugestellt ' + pad(t.getHours()) + ':' + pad(t.getMinutes()); }
+    if (p.st === 'out_for_delivery') return 'Heute in Zustellung';
+    if (p.st === 'awaiting_pickup') return 'Abholbereit';
+    if (p.st === 'exception') return 'Problem';
+    if (p.days === 0) return 'Kommt heute';
+    if (p.days === 1) return 'Kommt morgen';
+    if (p.days != null) { var d = new Date(Date.now() + p.days * 86400000); return 'Kommt ' + DAYS[d.getDay()]; }
+    return PARCEL_TXT[p.st] || 'Unterwegs';
+  }
+  function parcelRow(p) {
+    var c = PARCEL_COL[p.carrier] || ['#8a8f9c', '#fff'];
+    var cls = p.delivered ? ' pok' : p.st === 'exception' ? ' pbad' : '';
+    return '<div class="prow"><span class="pbadge" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(attr(p.e, 'carrier_name', p.carrier)) + '</span>' +
+      '<div class="pinfo"><b>' + esc(p.name) + '</b><span class="pwhen' + cls + '">' + esc(parcelWhen(p)) + (p.place ? ' · ' + esc(p.place) : '') + '</span></div></div>';
+  }
+
   var BDAY = 'sensor.hub_geburtstage';
   function bdayEvents(days) {
     var e = M.ents[BDAY], list = (e && attr(e, 'birthdays', [])) || [], out = [];
@@ -1599,6 +1661,8 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       }).join('') : '<div class="empty">Keine Termine in den nächsten Tagen</div>') + '</div>';
     }
     var pid = M.players.filter(function (id) { return M.ents[id] && M.ents[id].state === 'playing'; })[0];
+    var plist = S.widgets.parcels ? parcelList() : [];
+    if (plist.length) h += '<div class="glass sw"><h4>Pakete</h4>' + plist.slice(0, 3).map(parcelRow).join('') + '</div>';
     if (S.widgets.train && trainReady() && trainRows(2).length) {
       h += '<div class="glass sw"><h4>Nach ' + esc(S.train.to.name.replace(/^Leipzig,?\s*/, '')) + '</h4>' + trainRows(2).map(trainRow).join('') + '</div>';
     }
@@ -1653,7 +1717,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
         var t = document.createElement('div'); t.innerHTML = tile(id);
         el.parentNode.replaceChild(t.firstChild, el);
       });
-      if (id === BDAY) { renderSaver(); renderStatus(); }
+      if (id === BDAY || /^sensor\.pak/.test(id)) { renderSaver(); renderStatus(); }
       if (sheetFor === id || (sheetKind === 'vacuum' && (M.vacExtras[sheetFor] || []).indexOf(id) >= 0)) refreshSheet();
       if (id === motionId() && M.ents[id] && M.ents[id].state === 'on') onMotion();
     });
@@ -1822,7 +1886,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     h += '<div class="set-sec"><h3>Standby</h3><div class="row"><span class="rl">Standby nach</span><div class="seg-s">' +
       [[30, '30 s'], [90, '1,5 min'], [300, '5 min'], [0, 'Nie']].map(function (o) { return '<button class="' + (S.saverAfter === o[0] ? 'is-active' : '') + '" data-act="saverAfter" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="row"><span class="rl">Uhr</span><div class="seg-s">' + [['thin', 'Dünn'], ['bold', 'Fett']].map(function (o) { return '<button class="' + (S.clockStyle === o[0] ? 'is-active' : '') + '" data-act="clockStyle" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>' +
-      [['date', 'Datum'], ['weather', 'Wetter'], ['calendar', 'Termine'], ['train', 'Bahn'], ['music', 'Musik'], ['climate', 'Raumklima']].map(function (o) {
+      [['date', 'Datum'], ['weather', 'Wetter'], ['calendar', 'Termine'], ['parcels', 'Pakete'], ['train', 'Bahn'], ['music', 'Musik'], ['climate', 'Raumklima']].map(function (o) {
         return '<div class="row"><span class="rl">' + o[1] + '</span><div class="switch' + (S.widgets[o[0]] ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + !!S.widgets[o[0]] + '" data-act="widget" data-arg="' + o[0] + '"></div></div>';
       }).join('') +
       '<div class="row"><span class="rl">Nachts abdunkeln<small>22 bis 6 Uhr, rote Uhr</small></span><div class="switch' + (S.nightDim ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + !!S.nightDim + '" data-act="nightDim"></div></div></div>';
