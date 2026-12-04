@@ -319,7 +319,11 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .clock-bold .clock { font-weight: 700; letter-spacing: -0.05em; }
 .s-date { font-size: 26px; font-weight: 500; color: var(--ink-2); margin-top: 10px; margin-left: 6px; }
 .s-widgets { width: 320px; -webkit-flex: none; flex: none; display: grid; grid-gap: 12px; gap: 12px; margin-left: 32px; -webkit-transition: opacity 1s ease; transition: opacity 1s ease; }
-.sw { padding: 16px 18px; border-radius: var(--r-lg); }
+.sw { padding: 16px 18px; border-radius: var(--r-lg); min-width: 0; overflow: hidden; }
+.s-widgets { grid-template-columns: minmax(0, 1fr); }
+.sw-music > div:last-child { -webkit-flex: 1; flex: 1; }
+.sw-music .art { -webkit-flex: none; flex: none; }
+.ev .ti { -webkit-flex: 1; flex: 1; }
 .sw h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; }
 .sw-weather { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
 .sw-weather svg { width: 46px; height: 46px; margin-right: 12px; -webkit-flex: none; flex: none; }
@@ -501,6 +505,8 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .tok { color: var(--ok); }
 .sw .trow .tline { min-width: 36px; height: 24px; font-size: 12.5px; }
 
+.hide-btn { width: 100%; margin-top: 14px; height: 40px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); background: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+
 /* access widget */
 .wa { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; min-height: 44px; }
 .wa + .wa { margin-top: 12px; }
@@ -604,7 +610,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 (function () {
   'use strict';
 
-  var BUILD = '2026-11-27 18:00';
+  var BUILD = '2026-12-04 16:57';
 
   /* ================= helpers ================= */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -703,12 +709,13 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     widgets: { date: true, weather: true, calendar: true, music: true, climate: true, train: true },
     cards: { scenes: true, media: true, climate: true, access: true, train: true },
     room: 'all', media: null, motion: '', blackAfter: 0, scenes: null,
-    train: { from: null, to: null, walk: 5 }
+    train: { from: null, to: null, walk: 5 }, hidden: []
   };
   var S = Object.assign({}, DEF, load('hub.settings', {}));
   S.widgets = Object.assign({}, DEF.widgets, S.widgets || {});
   S.cards = Object.assign({}, DEF.cards, S.cards || {});
   S.train = Object.assign({}, DEF.train, S.train || {});
+  if (Object.prototype.toString.call(S.hidden) !== '[object Array]') S.hidden = [];
   var customWall = null;
   try { customWall = localStorage.getItem('hub.wallpaper'); } catch (e) { customWall = null; }
   function save() { store('hub.settings', S); }
@@ -1273,7 +1280,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     Object.keys(M.ents).forEach(function (v) { if (dom(v) === 'vacuum') vacIssues(v).forEach(function (t) { if (alerts.indexOf(t) < 0) alerts.push(t); }); });
     $('#dateLine').innerHTML = parts.map(esc).join('  ·  ') + alerts.map(function (t) { return '  ·  <span class="alert">' + esc(t) + '</span>'; }).join('');
   }
-  function inRooms(id) { return M.rooms.some(function (r) { return r.ids.indexOf(id) >= 0; }); }
+  function inRooms(id) { return !isHidden(id) && M.rooms.some(function (r) { return r.ids.indexOf(id) >= 0; }); }
 
   function renderLeft() {
     var h = '';
@@ -1418,7 +1425,10 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     if (c && hub && hub.pic && attr(c, 'entity_picture', null)) return 'background-image:url(\'' + esc(hub.pic(attr(c, 'entity_picture')) + '&t=' + Date.now()) + '\')';
     return '';
   }
-  function curRoom() { return M.rooms.filter(function (r) { return r.id === S.room; })[0] || M.rooms[0]; }
+  function isHidden(id) { return S.hidden.indexOf(id) >= 0; }
+  function shownIds(r) { return r.ids.filter(function (id) { return !isHidden(id); }); }
+  function shownRooms() { return M.rooms.filter(function (r) { return shownIds(r).length; }); }
+  function curRoom() { var rs = shownRooms(); return rs.filter(function (r) { return r.id === S.room; })[0] || rs[0]; }
   function renderRight() {
     var h = '';
     if (S.cards.scenes && M.scenes.length) {
@@ -1427,17 +1437,17 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       }).join('') + '</div>';
     }
     var room = curRoom();
-    if (M.rooms.length > 1) {
-      h += '<div class="tabs-wrap"><div class="tabs glass">' + M.rooms.map(function (r) {
+    if (shownRooms().length > 1) {
+      h += '<div class="tabs-wrap"><div class="tabs glass">' + shownRooms().map(function (r) {
         return '<div class="tb' + (r === room ? ' is-active' : '') + '" role="button" tabindex="0" data-act="room" data-arg="' + esc(r.id) + '">' + esc(r.name) + '</div>';
       }).join('') + '</div></div>';
     }
-    if (room) h += '<div class="room-bar" id="roomBar"></div><div class="tiles">' + room.ids.map(tile).join('') + '</div>';
+    if (room) h += '<div class="room-bar" id="roomBar"></div><div class="tiles">' + shownIds(room).map(tile).join('') + '</div>';
     else h += '<div class="glass w empty">Noch keine Geräte gefunden. Prüfe die Verbindung in den Einstellungen.</div>';
     $('#colRight').innerHTML = h;
     renderRoomBar();
   }
-  function roomSwitchables(room) { return room.ids.filter(function (id) { var d = dom(id); return (d === 'light' || d === 'switch' || d === 'fan') && M.ents[id] && M.ents[id].state !== 'unavailable'; }); }
+  function roomSwitchables(room) { return shownIds(room).filter(function (id) { var d = dom(id); return (d === 'light' || d === 'switch' || d === 'fan') && M.ents[id] && M.ents[id].state !== 'unavailable'; }); }
   function renderRoomBar() {
     var el = $('#roomBar'), room = curRoom(); if (!el || !room) return;
     var ids = roomSwitchables(room);
@@ -1646,6 +1656,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     if (sheetKind === 'light') lightSheet(sheetFor);
     else if (sheetKind === 'cover') coverSheet(sheetFor);
     else if (sheetKind === 'vacuum') vacuumSheet(sheetFor);
+    else if (sheetKind === 'switch') switchSheet(sheetFor);
   }
   function roomOf(id) { if (M.areaOf[id]) return M.areaOf[id]; var r = M.rooms.filter(function (x) { return x.ids.indexOf(id) >= 0; })[0]; return r ? r.name : ''; }
   var OPT_DE = { off: 'Aus', mild: 'Leicht', low: 'Niedrig', moderate: 'Mittel', medium: 'Mittel', high: 'Hoch', intense: 'Stark', quiet: 'Leise', balanced: 'Ausgewogen', standard: 'Standard', turbo: 'Turbo', max: 'Max', max_plus: 'Max+', custom: 'Eigene', custom_water_flow: 'Eigene', fast: 'Schnell', deep: 'Gründlich', deep_plus: 'Gründlich+', smart_mode: 'Smart', auto: 'Auto', on: 'An' };
@@ -1684,6 +1695,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     }).join('');
     h += '<div class="btn-row"><button class="btn" data-act="vacCmd" data-arg="start">Alles</button><button class="btn" data-act="vacCmd" data-arg="pause">Pause</button><button class="btn" data-act="vacCmd" data-arg="return_to_base">Zur Station</button></div>';
     if (extraHtml) h += '<div class="favs-label" style="margin-top:20px">Station & Einstellungen</div>' + extraHtml;
+    h += '<button class="btn hide-btn" data-act="hideEnt" data-arg="' + esc(id) + '">Im Dashboard ausblenden</button>';
     openSheet(h, 'vacuum', id);
   }
   function openVacuum(id) {
@@ -1692,6 +1704,13 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       hub.vacRooms(id).then(function (maps) { M.vacRooms[id] = maps; }, function () { M.vacRooms[id] = []; })
         .then(function () { if (sheetKind === 'vacuum' && sheetFor === id) vacuumSheet(id); });
     }
+  }
+  function switchSheet(id) {
+    var e = M.ents[id]; if (!e) return;
+    var h = sheetHead(name(id), [roomOf(id), stateText(id)].filter(Boolean).join(' · '));
+    h += '<div class="btn-row" style="grid-template-columns:1fr 1fr;margin-top:4px"><button class="btn' + (e.state === 'on' ? '' : ' primary') + '" data-act="swOn">Einschalten</button><button class="btn' + (e.state === 'on' ? ' primary' : '') + '" data-act="swOff">Ausschalten</button></div>';
+    h += '<button class="btn hide-btn" data-act="hideEnt" data-arg="' + esc(id) + '">Im Dashboard ausblenden</button>';
+    openSheet(h, 'switch', id);
   }
   function lightSheet(id) {
     var e = M.ents[id], on = e.state === 'on', p = on ? bri(e) : 0, c = lightRGB(e);
@@ -1712,6 +1731,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       h += '</div>';
     }
     h += '</div><div class="btn-row" style="grid-template-columns:1fr 1fr"><button class="btn' + (on ? '' : ' primary') + '" data-act="lightOn">Einschalten</button><button class="btn' + (on ? ' primary' : '') + '" data-act="lightOff">Ausschalten</button></div>';
+    h += '<button class="btn hide-btn" data-act="hideEnt" data-arg="' + esc(id) + '">Im Dashboard ausblenden</button>';
     openSheet(h, 'light', id);
   }
   function coverSheet(id) {
@@ -1719,6 +1739,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     var h = sheetHead(name(id), [roomOf(id), attr(e, 'hub_brand', ''), stateText(id)].filter(Boolean).join(' · '));
     h += '<div class="vs-wrap"><div class="vslider" id="vs" data-ent-s="' + esc(id) + '" data-kind="cover" style="--tint:#cfe8ff"><div class="fill" style="height:' + p + '%"></div><div class="lbl">' + p + ' %</div></div></div>';
     h += '<div class="btn-row"><button class="btn" data-act="cover" data-arg="open_cover">Öffnen</button><button class="btn" data-act="cover" data-arg="stop_cover">Stopp</button><button class="btn" data-act="cover" data-arg="close_cover">Schließen</button></div>';
+    h += '<button class="btn hide-btn" data-act="hideEnt" data-arg="' + esc(id) + '">Im Dashboard ausblenden</button>';
     openSheet(h, 'cover', id);
   }
 
@@ -1753,6 +1774,11 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       return '<div class="row"><span class="rl">' + o[1] + '</span><div class="switch' + (S.cards[o[0]] ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + !!S.cards[o[0]] + '" data-act="card" data-arg="' + o[0] + '"></div></div>';
     }).join('') + '</div>';
 
+    if (S.hidden.length) {
+      h += '<div class="set-sec"><h3>Ausgeblendete Geräte</h3>' + S.hidden.map(function (id) {
+        return '<div class="row"><span class="rl">' + esc(M.ents[id] ? name(id) : id) + '<small>' + esc(roomOf(id) || '') + '</small></span><button class="btn" style="height:34px;padding:0 14px" data-act="unhideEnt" data-arg="' + esc(id) + '">Einblenden</button></div>';
+      }).join('') + '</div>';
+    }
     if (M.allScenes.length) {
       h += '<div class="set-sec"><h3>Szenen im Dashboard</h3>' + M.allScenes.slice().sort(function (a, b) {
         var pa = M.scenePlat[a] === 'hue' ? 1 : 0, pb = M.scenePlat[b] === 'hue' ? 1 : 0;
@@ -1916,7 +1942,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       if (d === 'cover') return svc('cover', isOn(id) ? 'close_cover' : 'open_cover', {}, id);
       svc(d === 'light' || d === 'switch' || d === 'fan' ? d : 'homeassistant', 'toggle', {}, id);
     },
-    detail: function (id) { var d = dom(id); if (d === 'light') lightSheet(id); else if (d === 'cover') coverSheet(id); else if (d === 'vacuum') openVacuum(id); else A.toggle(id); },
+    detail: function (id) { var d = dom(id); if (d === 'light') lightSheet(id); else if (d === 'cover') coverSheet(id); else if (d === 'vacuum') openVacuum(id); else switchSheet(id); },
     vacRoom: function (seg) { var s = vacSel[sheetFor] = vacSel[sheetFor] || {}; if (s[seg]) delete s[seg]; else s[seg] = 1; vacuumSheet(sheetFor); },
     vacMap: function (i) { vacMap[sheetFor] = Number(i); vacSel[sheetFor] = {}; vacuumSheet(sheetFor); },
     vacClean: function () {
@@ -2003,6 +2029,15 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       toast((p[0] === 'from' ? 'Start: ' : 'Ziel: ') + r.name);
       M.train = { at: 0, list: [], error: null };
       renderLeft(); fetchTrain(); keepScroll(settingsSheet);
+    },
+    swOn: function () { svc(dom(sheetFor), 'turn_on', {}, sheetFor); },
+    swOff: function () { svc(dom(sheetFor), 'turn_off', {}, sheetFor); },
+    hideEnt: function (id) {
+      if (!isHidden(id)) S.hidden.push(id); save(); closeSheet(); renderRight(); renderStatus();
+      toast(name(id) + ' ausgeblendet');
+    },
+    unhideEnt: function (id) {
+      S.hidden = S.hidden.filter(function (x) { return x !== id; }); save(); renderRight(); renderStatus(); keepScroll(settingsSheet);
     },
     trainWalk: function (m) { S.train.walk = Number(m); save(); fetchTrain(); keepScroll(settingsSheet); },
     scroll: function (k) { var el = $(k === 'climate' ? '#cardClimate' : '#cardAccess'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
