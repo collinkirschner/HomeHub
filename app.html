@@ -610,7 +610,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 (function () {
   'use strict';
 
-  var BUILD = '2026-12-04 16:57';
+  var BUILD = '2026-12-04 17:03';
 
   /* ================= helpers ================= */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1829,7 +1829,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     }
     h += '<div class="conn ' + connState + '" id="connMsg">' + esc(connMsg) + '</div>';
     if (S.mode === 'demo') h += '<button class="btn" style="width:100%;margin-top:12px" data-act="doorbellTest">' + 'Klingeln testen' + '</button>';
-    h += '<p class="note">Einstellungen und eigenes Hintergrundbild werden nur auf diesem Gerät gespeichert.<br>Version ' + BUILD + '</p></div>';
+    h += '<p class="note">Einstellungen und eigenes Hintergrundbild werden nur auf diesem Gerät gespeichert.<br>Version ' + BUILD + '</p><button class="btn" style="width:100%;margin-top:10px" data-act="forceUpdate">Jetzt aktualisieren</button></div>';
     openSheet(h, 'settings', null, true);
   }
   function keepScroll(fn) { var sh = $('#sheet'), top = sh ? sh.scrollTop : 0; fn(); var n = $('#sheet'); if (n) n.scrollTop = top; }
@@ -2012,7 +2012,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     closeSheet: closeSheet,
     settings: function () { settingsSheet(); },
     standby: function () { showSaver(); },
-    wake: function () { hideBlack(); hideSaver(); },
+    wake: function () { hideBlack(); hideSaver(); checkUpdate(false); },
     trainSearch: function () {
       var q = ($('#trainQuery').value || '').trim(); M.trainQuery = q;
       if (q.length < 3) { M.trainMsg = 'Bitte mindestens 3 Buchstaben eingeben.'; return keepScroll(settingsSheet); }
@@ -2030,6 +2030,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       M.train = { at: 0, list: [], error: null };
       renderLeft(); fetchTrain(); keepScroll(settingsSheet);
     },
+    forceUpdate: function () { if (selfUpdate) freshReload(); else location.reload(); },
     swOn: function () { svc(dom(sheetFor), 'turn_on', {}, sheetFor); },
     swOff: function () { svc(dom(sheetFor), 'turn_off', {}, sheetFor); },
     hideEnt: function (id) {
@@ -2202,19 +2203,39 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
   }, 1000);
 
   /* ================= self update ================= */
-  // When served from Home Assistant (/local/homehub/), check hourly whether a newer
-  // app.html was installed and reload when nobody is using the screen.
-  if (/\/local\/homehub\//.test(location.pathname) && BUILD.indexOf('__') !== 0) {
-    setInterval(function () {
-      if (!$('#sheetWrap').hidden || Date.now() - lastPoke < 60000) return;
-      var x = new XMLHttpRequest();
-      x.open('GET', 'app.html?t=' + Date.now(), true);
-      x.onload = function () {
-        var m = x.status === 200 && /var BUILD = '([^']+)'/.exec(x.responseText);
-        if (m && m[1] !== BUILD) location.reload();
-      };
-      x.send();
-    }, 60 * 60000);
+  // When served from Home Assistant (/local/homehub/), check a tiny version.txt on every
+  // wake-up and every 5 minutes. A newer build reloads via the loader with a unique URL,
+  // which iOS home-screen web apps cannot serve from their cache.
+  var selfUpdate = /\/local\/homehub\//.test(location.pathname) && BUILD.indexOf('__') !== 0;
+  function freshReload() {
+    var base = location.pathname.replace(/[^\/]*$/, '');
+    location.replace(base + 'index.html?r=' + Date.now());
+  }
+  var lastCheck = 0;
+  function checkUpdate(force) {
+    if (!selfUpdate) return;
+    if (!force && Date.now() - lastCheck < 20000) return;
+    lastCheck = Date.now();
+    var x = new XMLHttpRequest();
+    x.open('GET', 'version.txt?t=' + Date.now(), true);
+    x.onload = function () {
+      var v = x.status === 200 ? (x.responseText || '').replace(/\s+$/, '') : '';
+      if (!v || v === BUILD) return;
+      if (!force && !$('#sheetWrap').hidden) return;
+      // Only one automatic reload per new version, so a mismatched install cannot loop.
+      var tried = null; try { tried = sessionStorage.getItem('hub.reloadFor'); } catch (e) {}
+      if (tried === v && !force) return;
+      try { sessionStorage.setItem('hub.reloadFor', v); } catch (e) {}
+      freshReload();
+    };
+    x.send();
+  }
+  if (selfUpdate) {
+    setInterval(function () { checkUpdate(false); }, 5 * 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkUpdate(false); });
+    window.addEventListener('pageshow', function () { checkUpdate(false); });
+    window.addEventListener('focus', function () { checkUpdate(false); });
+    setTimeout(function () { checkUpdate(false); }, 3000);
   }
 
   /* ================= boot ================= */

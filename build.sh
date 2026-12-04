@@ -49,4 +49,5 @@ $HEAD
 </body>
 </html>
 HTML
+printf "%s\n" "$STAMP" > version.txt
 echo "app.html ($(wc -c < app.html) bytes) and index.html (loader) written, version $STAMP"

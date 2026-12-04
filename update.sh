@@ -10,6 +10,8 @@ D=/config/www/homehub
 mkdir -p $D
 wget -qO $D/app.html.new "$BASE/app.html"
 wget -qO $D/index.html.new "$BASE/index.html"
+wget -qO $D/version.txt.new "$BASE/version.txt"
 mv $D/app.html.new $D/app.html
 mv $D/index.html.new $D/index.html
+mv $D/version.txt.new $D/version.txt
 echo "Dashboard aktualisiert: Version $(grep -o "var BUILD = '[^']*'" $D/app.html | cut -d"'" -f2)"
