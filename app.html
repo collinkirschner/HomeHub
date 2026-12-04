@@ -498,6 +498,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .trow + .trow { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
 .tline { -webkit-flex: none; flex: none; min-width: 58px; height: 28px; padding: 0 8px; margin-right: 12px; border-radius: 8px; background: #f4c400; color: #1d1a00; font-weight: 800; font-size: 14px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; box-sizing: border-box; }
 .tline.rail { background: #2fa84f; color: #fff; }
+.tline.bus { background: #8a4fc7; color: #fff; }
 .tinfo { -webkit-flex: 1; flex: 1; min-width: 0; }
 .tinfo b { display: block; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tinfo > span { display: block; color: var(--ink-3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
@@ -610,7 +611,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 (function () {
   'use strict';
 
-  var BUILD = '2026-12-04 17:03';
+  var BUILD = '2026-12-04 17:14';
 
   /* ================= helpers ================= */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -716,6 +717,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
   S.cards = Object.assign({}, DEF.cards, S.cards || {});
   S.train = Object.assign({}, DEF.train, S.train || {});
   if (Object.prototype.toString.call(S.hidden) !== '[object Array]') S.hidden = [];
+  ['from', 'to'].forEach(function (k) { if (S.train[k] && !/_/.test(S.train[k].id)) S.train[k] = null; });
   var customWall = null;
   try { customWall = localStorage.getItem('hub.wallpaper'); } catch (e) { customWall = null; }
   function save() { store('hub.settings', S); }
@@ -1469,8 +1471,8 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       '<span class="ico">' + ico(iconFor(id)) + '</span><span class="name">' + esc(name(id)) + '</span><span class="state">' + esc(stateText(id)) + '</span></div>';
   }
 
-  /* ---------- public transport (transport.rest, called directly from the iPad) ---------- */
-  var TRANSIT = 'https://v6.db.transport.rest';
+  /* ---------- public transport (Transitous / MOTIS, called directly from the iPad) ---------- */
+  var TRANSIT = 'https://api.transitous.org/api/v1';
   M.train = { at: 0, list: [], error: null };
   function trainReady() { return !!(S.train && S.train.from && S.train.to); }
   function getJSON(url, ok, fail) {
@@ -1485,18 +1487,21 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     x.ontimeout = function () { fail('Zeitüberschreitung'); };
     x.send();
   }
-  function parseJourney(j) {
-    var ride = (j.legs || []).filter(function (l) { return !l.walking; });
+  function parseJourney(it) {
+    var ride = (it.legs || []).filter(function (l) { return l.mode && l.mode !== 'WALK' && l.mode !== 'BIKE' && l.mode !== 'CAR'; });
     var first = ride[0], last = ride[ride.length - 1];
     if (!first) return null;
-    var dep = new Date(first.departure || first.plannedDeparture);
-    var line = first.line || {};
+    var dep = new Date(first.startTime), planned = new Date(first.scheduledStartTime || first.startTime);
+    var short = first.routeShortName || first.displayName || '';
+    var mode = first.mode || '';
     return {
-      line: line.name || line.productName || '', product: line.product || '',
-      dep: dep, planned: new Date(first.plannedDeparture || first.departure), delay: first.departureDelay != null ? Math.round(first.departureDelay / 60) : null,
-      platform: first.departurePlatform || first.plannedDeparturePlatform || '',
-      arr: new Date(last.arrival || last.plannedArrival), changes: ride.length - 1,
-      cancelled: !!(first.cancelled || last.cancelled)
+      line: (mode === 'TRAM' && /^\d+$/.test(short) ? 'STR ' : mode === 'BUS' && /^\d+$/.test(short) ? 'Bus ' : '') + short,
+      product: mode, headsign: first.headsign || '',
+      dep: dep, planned: planned,
+      delay: first.realTime ? Math.round((dep - planned) / 60000) : null,
+      platform: (first.from && first.from.track) || '',
+      arr: new Date(last.endTime), changes: ride.length - 1,
+      cancelled: !!(first.cancelled || (first.from && first.from.cancelled) || last.cancelled)
     };
   }
   var trainTimer = null;
@@ -1506,10 +1511,10 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     trainTimer = setTimeout(fetchTrain, 60000);
     if (saverOn && !S.widgets.train) return;
     var dep = new Date(Date.now() + (S.train.walk || 0) * 60000).toISOString();
-    getJSON(TRANSIT + '/journeys?from=' + encodeURIComponent(S.train.from.id) + '&to=' + encodeURIComponent(S.train.to.id) +
-      '&departure=' + encodeURIComponent(dep) + '&results=4&stopovers=false&remarks=false&language=de',
+    getJSON(TRANSIT + '/plan?fromPlace=' + encodeURIComponent(S.train.from.id) + '&toPlace=' + encodeURIComponent(S.train.to.id) +
+      '&time=' + encodeURIComponent(dep) + '&language=de',
       function (d) {
-        M.train = { at: Date.now(), list: (d.journeys || []).map(parseJourney).filter(Boolean), error: null };
+        M.train = { at: Date.now(), list: (d.itineraries || []).map(parseJourney).filter(Boolean).sort(function (a, b) { return a.dep - b.dep; }), error: null };
         renderTrain(); renderSaver();
       },
       function (err) { M.train.error = err; renderTrain(); });
@@ -1521,10 +1526,10 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
   function minsUntil(t) { var m = Math.round((t.dep.getTime() - Date.now()) / 60000); return m <= 0 ? 'jetzt' : 'in ' + m + ' Min'; }
   function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function trainRow(t, compact) {
-    var badge = '<span class="tline' + (/suburban|regional|national/.test(t.product) ? ' rail' : '') + '">' + esc(t.line) + '</span>';
+    var badge = '<span class="tline' + (/RAIL|METRO|SUBURBAN|REGIONAL|HIGHSPEED|LONG_DISTANCE|NIGHT_RAIL|SUBWAY/.test(t.product) ? ' rail' : t.product === 'BUS' ? ' bus' : '') + '">' + esc(t.line) + '</span>';
     var when = t.cancelled ? '<b class="tbad">fällt aus</b>' : '<b>' + minsUntil(t) + '</b>';
     var delay = t.delay ? ' <span class="tbad">+' + t.delay + '</span>' : t.delay === 0 ? ' <span class="tok">pünktlich</span>' : '';
-    var sub = hm(t.planned) + delay + (t.platform && !compact ? ' · Gleis ' + esc(t.platform) : '') + ' · an ' + hm(t.arr) + (t.changes && !compact ? ' · ' + t.changes + '× umsteigen' : '');
+    var sub = hm(t.planned) + delay + ' · an ' + hm(t.arr) + (t.changes && !compact ? ' · ' + t.changes + '× umsteigen' : '') + (t.platform && !compact ? ' · Gleis ' + esc(t.platform) : '') + (t.headsign && !compact ? ' · → ' + esc(t.headsign) : '');
     return '<div class="trow">' + badge + '<div class="tinfo">' + when + '<span>' + sub + '</span></div></div>';
   }
   function renderTrain() {
@@ -1818,7 +1823,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       }).join('') +
       '<div class="row"><span class="rl">Fußweg zur Haltestelle<small>Bahnen, die du nicht mehr schaffst, werden ausgeblendet</small></span><div class="seg-s">' +
       [0, 3, 5, 8, 10, 15].map(function (m) { return '<button class="' + (S.train.walk === m ? 'is-active' : '') + '" data-act="trainWalk" data-arg="' + m + '">' + m + '</button>'; }).join('') + '</div></div>' +
-      '<p class="note">Fahrplandaten: Deutsche Bahn über transport.rest, live mit Verspätungen.</p></div>';
+      '<p class="note">Fahrplandaten: Transitous (offene Fahrplandaten, mit Live-Verspätungen).</p></div>';
 
     h += '<div class="set-sec"><h3>Verbindung</h3><div class="row"><span class="rl">Quelle</span><div class="seg-s">' +
       [['demo', 'Demo'], ['ha', 'Home Assistant']].map(function (o) { return '<button class="' + (S.mode === o[0] ? 'is-active' : '') + '" data-act="mode" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
@@ -2017,8 +2022,8 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       var q = ($('#trainQuery').value || '').trim(); M.trainQuery = q;
       if (q.length < 3) { M.trainMsg = 'Bitte mindestens 3 Buchstaben eingeben.'; return keepScroll(settingsSheet); }
       M.trainMsg = 'Suche …'; M.trainResults = []; keepScroll(settingsSheet);
-      getJSON(TRANSIT + '/locations?query=' + encodeURIComponent(q) + '&results=6&addresses=false&poi=false&language=de', function (d) {
-        M.trainResults = (d || []).filter(function (r) { return r.id && r.name; }).map(function (r) { return { id: r.id, name: r.name }; });
+      getJSON(TRANSIT + '/geocode?text=' + encodeURIComponent(q) + '&type=STOP&language=de', function (d) {
+        M.trainResults = (d || []).filter(function (r) { return r.type === 'STOP' && r.id && r.name; }).slice(0, 6).map(function (r) { return { id: r.id, name: r.name }; });
         M.trainMsg = M.trainResults.length ? '' : 'Nichts gefunden. Anders schreiben, z. B. mit Stadt.';
         if (sheetKind === 'settings') keepScroll(settingsSheet);
       }, function (err) { M.trainMsg = 'Fahrplan-Suche ' + err + '.'; if (sheetKind === 'settings') keepScroll(settingsSheet); });
