@@ -517,11 +517,11 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 .wa .hold { height: 34px; padding: 0 13px; border-radius: 17px; font-size: 13px; font-weight: 600; }
 
 /* scenes: one quiet row */
-.scn-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-gap: 8px; gap: 8px; }
+.scn-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-gap: 8px; gap: 8px; }
 .scn { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; text-align: center; min-width: 0; -webkit-transition: -webkit-transform 0.28s var(--spring); transition: transform 0.28s var(--spring); }
 .scn .c { width: 58px; height: 58px; border-radius: 29px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; margin-bottom: 7px; -webkit-transition: background-color 0.2s, color 0.2s; transition: background-color 0.2s, color 0.2s; }
 .scn .c svg { width: 25px; height: 25px; }
-.scn span { font-size: 13px; font-weight: 500; color: var(--ink-2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scn span { font-size: 12.5px; font-weight: 500; color: var(--ink-2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scn.is-active .c { background: var(--solid); color: var(--solid-ink); }
 .scn.is-active span { color: var(--ink); }
 
@@ -608,7 +608,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
 (function () {
   'use strict';
 
-  var BUILD = '2026-12-04 17:19';
+  var BUILD = '2026-12-04 17:20';
 
   /* ================= helpers ================= */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -706,7 +706,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     wallpaper: 'aurora', dim: 25, fx: oldIOS ? 'balanced' : 'full',
     saverAfter: 90, nightDim: true, clockStyle: 'thin',
     widgets: { date: true, weather: true, calendar: true, music: true, climate: true, train: true },
-    cards: { scenes: true, media: true, climate: true, access: true, train: true },
+    cards: { scenes: true, media: true, climate: true, access: true, train: true, curtains: true },
     room: 'all', media: null, motion: '', blackAfter: 0, scenes: null,
     train: { from: null, to: null, walk: 5 }, hidden: []
   };
@@ -1425,16 +1425,27 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     if (c && hub && hub.pic && attr(c, 'entity_picture', null)) return 'background-image:url(\'' + esc(hub.pic(attr(c, 'entity_picture')) + '&t=' + Date.now()) + '\')';
     return '';
   }
+  // "Vorhänge": one button that closes all curtains if any is open, otherwise opens all.
+  function allCovers() {
+    var out = [];
+    M.rooms.forEach(function (r) { r.ids.forEach(function (id) { if (dom(id) === 'cover' && !isHidden(id) && M.ents[id] && out.indexOf(id) < 0) out.push(id); }); });
+    return out;
+  }
+  function curtainBtn() {
+    var open = allCovers().some(isOn);
+    return '<div class="scn' + (open ? ' is-active' : '') + '" id="scnCurtains" role="button" tabindex="0" data-act="curtains"><div class="c glass">' + ico(open ? 'curtain' : 'curtainShut') + '</div><span>Vorhänge</span></div>';
+  }
   function isHidden(id) { return S.hidden.indexOf(id) >= 0; }
   function shownIds(r) { return r.ids.filter(function (id) { return !isHidden(id); }); }
   function shownRooms() { return M.rooms.filter(function (r) { return shownIds(r).length; }); }
   function curRoom() { var rs = shownRooms(); return rs.filter(function (r) { return r.id === S.room; })[0] || rs[0]; }
   function renderRight() {
     var h = '';
-    if (S.cards.scenes && M.scenes.length) {
-      h += '<div class="scn-row">' + M.scenes.map(function (id) {
+    var showCurtains = S.cards.curtains && allCovers().length;
+    if ((S.cards.scenes && M.scenes.length) || showCurtains) {
+      h += '<div class="scn-row">' + (S.cards.scenes ? M.scenes : []).map(function (id) {
         return '<div class="scn' + (M.lastScene === id ? ' is-active' : '') + '" role="button" tabindex="0" data-act="scene" data-arg="' + esc(id) + '"><div class="c glass">' + ico(sceneIcon(id)) + '</div><span>' + esc(name(id)) + '</span></div>';
-      }).join('') + '</div>';
+      }).join('') + (showCurtains ? curtainBtn() : '') + '</div>';
     }
     var room = curRoom();
     if (shownRooms().length > 1) {
@@ -1638,6 +1649,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       if (id === motionId() && M.ents[id] && M.ents[id].state === 'on') onMotion();
     });
     if (doms.light || doms.switch || doms.fan) renderRoomBar();
+    if (doms.cover && $('#scnCurtains')) { var t = document.createElement('div'); t.innerHTML = curtainBtn(); var old = $('#scnCurtains'); old.parentNode.replaceChild(t.firstChild, old); }
     if (doms.media_player) renderMedia();
     if (doms.climate) renderClimate();
     if (doms.lock) renderAccess();
@@ -1779,7 +1791,7 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
     h += '<div class="set-sec"><h3>Glaseffekt</h3><div class="row"><span class="rl">Stärke<small>„Sparsam“ läuft auf alten iPads am flüssigsten</small></span><div class="seg-s">' +
       [['full', 'Voll'], ['balanced', 'Ausgewogen'], ['light', 'Sparsam']].map(function (o) { return '<button class="' + (S.fx === o[0] ? 'is-active' : '') + '" data-act="fx" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div></div>';
 
-    h += '<div class="set-sec"><h3>Dashboard</h3>' + [['scenes', 'Szenen'], ['media', 'Musik'], ['climate', 'Klima'], ['access', 'Eingang & Klingel'], ['train', 'Bahn']].map(function (o) {
+    h += '<div class="set-sec"><h3>Dashboard</h3>' + [['scenes', 'Szenen'], ['media', 'Musik'], ['climate', 'Klima'], ['access', 'Eingang & Klingel'], ['train', 'Bahn'], ['curtains', 'Vorhänge-Knopf']].map(function (o) {
       return '<div class="row"><span class="rl">' + o[1] + '</span><div class="switch' + (S.cards[o[0]] ? ' on' : '') + '" role="switch" tabindex="0" aria-checked="' + !!S.cards[o[0]] + '" data-act="card" data-arg="' + o[0] + '"></div></div>';
     }).join('') + '</div>';
 
@@ -2040,6 +2052,12 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; bo
       renderLeft(); fetchTrain(); keepScroll(settingsSheet);
     },
     forceUpdate: function () { if (selfUpdate) freshReload(); else location.reload(); },
+    curtains: function () {
+      var ids = allCovers(); if (!ids.length) return;
+      var open = ids.some(isOn);
+      ids.forEach(function (id) { svc('cover', open ? 'close_cover' : 'open_cover', {}, id); });
+      toast(open ? 'Vorhänge schließen' : 'Vorhänge öffnen');
+    },
     swOn: function () { svc(dom(sheetFor), 'turn_on', {}, sheetFor); },
     swOff: function () { svc(dom(sheetFor), 'turn_off', {}, sheetFor); },
     hideEnt: function (id) {
